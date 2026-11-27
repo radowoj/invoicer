@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once('../vendor/autoload.php');
+require_once(__DIR__ . '/../vendor/autoload.php');
 $config = require_once('config.php');
 
 use Radowoj\Invoicer\Invoice\Party\Seller;
@@ -50,16 +50,22 @@ $positions->add($position);
 
 $vat = new \Radowoj\Invoicer\Invoice\Vat($seller, $buyer, $positions);
 $vat->setPlaceOfIssue('Wąchock');
-//$vat->setLanguageCode('PL');
+//$vat->setLanguageCode('pl');
 
 $fakturowniaConnector = new \Radowoj\Invoicer\Connector\Fakturownia\Connector([]);
 $fakturowniaConnector->setToken($config['fakturownia']['token'])
     ->setUsername($config['fakturownia']['username']);
-$response = $fakturowniaConnector->issue($vat);
-
 
 echo "Całkowita cena netto: {$vat->getInvoiceNetTotal()}\n";
 echo "Całkowita cena brutto: {$vat->getInvoiceGrossTotal()}\n";
+
+try {
+    $response = $fakturowniaConnector->issue($vat);
+} catch (Exception $e) {
+    echo "Wystąpił błąd podczas wystawiania faktury: {$e->getMessage()}\n";
+    exit(1);
+}
+
 echo "Kod odpowiedzi API: {$response->getStatusCode()}\n";
 echo "Odpowiedź API: {$response->getStatusString()}\n";
 echo "Identyfikator zasobu: {$response->getResourceIdentifier()}\n";

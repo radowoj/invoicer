@@ -9,7 +9,9 @@ use GuzzleHttp\Client;
 use GuzzleHttp\RequestOptions;
 use Radowoj\Invoicer\Connector\Request as BaseAbstractRequest;
 use Radowoj\Invoicer\Connector\ConnectorResponseInterface;
+use Radowoj\Invoicer\Invoice\MarginPositionInterface;
 use Radowoj\Invoicer\Invoice\Party\BuyerInterface;
+use Radowoj\Invoicer\Invoice\PositionInterface;
 use Radowoj\Invoicer\InvoiceInterface;
 
 abstract class Request extends BaseAbstractRequest
@@ -227,15 +229,32 @@ abstract class Request extends BaseAbstractRequest
     {
         $return = [];
         foreach ($this->invoice->getPositions() as $position) {
-            $return[] = [
-                "name" => $position->getName(),
-                "tax" => $position->getTaxRatePercent(),
-                'total_price_gross' => $position->getGrossTotalPrice(),
-                'quantity' => $position->getQuantity(),
-            ];
+            $return[] = $this->getInvoicePosition($position);
         }
 
         return $return;
+    }
+
+
+    /**
+     * @param PositionInterface $position
+     * @return array
+     * @throws Exception when position is a margin position (supported only by margin invoice requests)
+     */
+    protected function getInvoicePosition(PositionInterface $position): array
+    {
+        if ($position instanceof MarginPositionInterface) {
+            throw new Exception(
+                'Margin positions are supported only on margin invoices, got one on invoice kind: ' . $this->getKind()
+            );
+        }
+
+        return [
+            "name" => $position->getName(),
+            "tax" => $position->getTaxRatePercent(),
+            'total_price_gross' => $position->getGrossTotalPrice(),
+            'quantity' => $position->getQuantity(),
+        ];
     }
 
 
