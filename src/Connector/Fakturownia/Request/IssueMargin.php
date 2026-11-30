@@ -52,7 +52,7 @@ class IssueMargin extends Request
             'quantity' => $position->getQuantity(),
             'total_purchase_price' => $position->getPurchaseTotalPrice(),
             'vat_margin_tax' => $this->formatTaxRate($position->getMarginTaxRatePercent()),
-        ];
+        ] + $this->getQuantityUnit($position);
     }
 
 

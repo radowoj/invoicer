@@ -254,7 +254,20 @@ abstract class Request extends BaseAbstractRequest
             "tax" => $position->getTaxRatePercent(),
             'total_price_gross' => $position->getGrossTotalPrice(),
             'quantity' => $position->getQuantity(),
-        ];
+        ] + $this->getQuantityUnit($position);
+    }
+
+
+    /**
+     * Unit of measure (e.g. "szt.") is sent only when set, so positions without one are sent as before
+     *
+     * @param PositionInterface $position
+     * @return array
+     */
+    protected function getQuantityUnit(PositionInterface $position): array
+    {
+        $unit = $position->getUnit();
+        return $unit === '' ? [] : ['quantity_unit' => $unit];
     }
 
 

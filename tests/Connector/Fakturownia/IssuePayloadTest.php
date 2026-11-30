@@ -127,6 +127,83 @@ class IssuePayloadTest extends TestCase
     }
 
 
+    public function testVatPayloadWithQuantityUnit()
+    {
+        $positions = $this->getRegularPositions();
+        $positions[0]->setUnit('szt.');
+        $positions[1]->setUnit('stucke');
+        $invoice = new Vat($this->getSeller(), $this->getBuyer(), $positions, $this->getDate(), $this->getDate(), 'FV/1');
+        $invoice->setPlaceOfIssue('Wąchock');
+
+        $this->issue($invoice);
+
+        $this->assertSame([
+            ['name' => 'Net 23', 'tax' => 23, 'total_price_gross' => '61.50', 'quantity' => 5, 'quantity_unit' => 'szt.'],
+            ['name' => 'Gross 8', 'tax' => 8, 'total_price_gross' => '108.00', 'quantity' => 1, 'quantity_unit' => 'stucke'],
+            ['name' => 'Zero', 'tax' => 0, 'total_price_gross' => '37.02', 'quantity' => 3],
+        ], $this->getSentBodyAsArray()['invoice']['positions']);
+    }
+
+
+    public function testMarginPayloadWithQuantityUnit()
+    {
+        $positions = new Collection();
+        $positions->add($this->getMarginPosition('Card A', '150.00', '20.00', 2, 23)->setUnit('szt.'));
+        $positions->add($this->getMarginPosition('Card B', '12.34', '3.33', 3, 8));
+        $positions->add((new Position())->setName('Shipping')->setTaxRatePercent(23)->setGrossUnitPrice('15.99')->setQuantity(1)->setUnit('PZ'));
+        $positions->add((new Position())->setName('Handling')->setTaxRatePercent(23)->setGrossUnitPrice('2.00')->setQuantity(1));
+
+        $this->issue($this->getMarginInvoice($positions));
+
+        $this->assertSame([
+            [
+                'name' => 'Card A',
+                'tax' => 'disabled',
+                'total_price_gross' => '300.00',
+                'quantity' => 2,
+                'total_purchase_price' => '40.00',
+                'vat_margin_tax' => '23',
+                'quantity_unit' => 'szt.',
+            ],
+            [
+                'name' => 'Card B',
+                'tax' => 'disabled',
+                'total_price_gross' => '37.02',
+                'quantity' => 3,
+                'total_purchase_price' => '9.99',
+                'vat_margin_tax' => '8',
+            ],
+            ['name' => 'Shipping', 'tax' => 23, 'total_price_gross' => '15.99', 'quantity' => 1, 'quantity_unit' => 'PZ'],
+            ['name' => 'Handling', 'tax' => 23, 'total_price_gross' => '2.00', 'quantity' => 1],
+        ], $this->getSentBodyAsArray()['invoice']['positions']);
+    }
+
+
+    public function testQuantityUnitIsNotSentWhenNotSet()
+    {
+        $marginPositions = new Collection();
+        $marginPositions->add($this->getMarginPosition('Card A', '150.00', '20.00', 2, 23));
+        $marginPositions->add((new Position())->setName('Shipping')->setTaxRatePercent(23)->setGrossUnitPrice('15.99')->setQuantity(1));
+
+        $invoices = [
+            'vat' => new Vat($this->getSeller(), $this->getBuyer(), $this->getRegularPositions(), $this->getDate(), $this->getDate()),
+            'vat_margin' => $this->getMarginInvoice($marginPositions),
+        ];
+        $invoices['vat']->setPlaceOfIssue('Wąchock');
+
+        foreach ($invoices as $kind => $invoice) {
+            $this->sentRequests = [];
+            $this->issue($invoice);
+
+            $sentPositions = $this->getSentBodyAsArray()['invoice']['positions'];
+            $this->assertNotEmpty($sentPositions);
+            foreach ($sentPositions as $i => $sentPosition) {
+                $this->assertArrayNotHasKey('quantity_unit', $sentPosition, "$kind invoice, position $i");
+            }
+        }
+    }
+
+
     public function testExceptionOnMarginPositionOnVatInvoice()
     {
         $positions = $this->getRegularPositions();
